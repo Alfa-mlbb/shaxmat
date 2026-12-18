@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shaxmat</title>
+<meta name="claude:search" content="Uzbek-language chess game in the browser. Play against a friend on the same screen or against a simple computer opponent. Full chess rules: check, checkmate, stalemate, castling, en passant, pawn promotion. Blue-grey board.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e9eef4; --ink:#16243a; --muted:#587089; --lt:#e4ebf3; --dk:#6b8bb0;
+  --sel:#ffd23f; --last:rgba(255,210,63,.55); --chk:#e5484d; --btn:#16243a; --btnt:#fff; --card:#fff;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1623; --ink:#e8eef7; --muted:#92a6bf; --lt:#b9c7d8; --dk:#476685;
+    --btn:#e8eef7; --btnt:#0e1623; --card:#16233a; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1623; --ink:#e8eef7; --muted:#92a6bf; --lt:#b9c7d8; --dk:#476685;
+  --btn:#e8eef7; --btnt:#0e1623; --card:#16233a; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; display:flex; justify-content:center; padding:24px 12px}
+main{width:100%; max-width:780px}
+h1{font-family:Sora,system-ui,sans-serif; font-size:1.8rem; margin:0 0 14px; letter-spacing:-.02em}
+.top{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px}
+.btn{font:inherit; font-weight:600; font-size:.95rem; padding:9px 14px; border:2px solid var(--btn); border-radius:6px; background:transparent; color:var(--ink); cursor:pointer}
+.btn.on,.btn.fill{background:var(--btn); color:var(--btnt)}
+.btn:focus-visible,.sq:focus-visible{outline:3px solid var(--sel); outline-offset:-3px}
+#status{font-family:Sora,system-ui,sans-serif; font-size:1.1rem; margin:0 0 12px; min-height:1.6em}
+#status.alert{color:var(--chk)}
+#board{display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); grid-template-rows:repeat(8,minmax(0,1fr)); width:100%; aspect-ratio:1/1; container-type:inline-size; border:7px solid #fff; border-radius:10px; overflow:hidden; box-shadow:0 0 0 2px #8896a8,0 10px 28px rgba(14,22,35,.28); background:#fff; transition:border-color .3s,background .3s}
+#board.tw{border-color:#fff; background:#fff}
+#board.tb{border-color:#0d1117; background:#0d1117}
+#board.bt-blue{--lt:#e1e9f2; --dk:#6b8bb0; --colt:#4b6786; --codk:#e9f0f8; --pbo:rgba(255,255,255,.4)}
+#board.bt-black{--lt:#bfc3ca; --dk:#3d424b; --colt:#3d424b; --codk:#d7dbe1; --pbo:rgba(255,255,255,.75)}
+#board.bt-brown{--lt:#edd9b7; --dk:#a8734a; --colt:#8a5a36; --codk:#f6e8d2; --pbo:rgba(255,255,255,.5)}
+#board.bt-green{--lt:#ebecd0; --dk:#739552; --colt:#5f7e43; --codk:#ebecd0; --pbo:rgba(255,255,255,.5)}
+.sq{position:relative; -webkit-appearance:none; appearance:none; border:0; padding:0; margin:0; width:100%; height:100%; min-width:0; min-height:0; overflow:hidden; border-radius:0; font-size:10.4cqw; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center; font-family:"Segoe UI Symbol","Noto Sans Symbols 2","Apple Symbols",system-ui,sans-serif; transition:filter .12s}
+.sq:hover{filter:brightness(1.08)}
+.lt{background:var(--lt)} .dk{background:var(--dk)}
+.sq.last::before{content:""; position:absolute; inset:0; background:var(--last)}
+.sq.sel{box-shadow:inset 0 0 0 .7cqw var(--sel)}
+.sq.check{box-shadow:inset 0 0 0 .7cqw var(--chk); background-image:radial-gradient(circle,rgba(229,72,77,.55),transparent 70%)}
+.sq .p{position:relative}
+.p{pointer-events:none; z-index:1}
+.p.w{color:#fff; text-shadow:-1px -1px 0 #1b2a40,1px -1px 0 #1b2a40,-1px 1px 0 #1b2a40,1px 1px 0 #1b2a40,0 2px 3px rgba(0,0,0,.35)}
+.p.b{color:#121a26; text-shadow:-1px -1px 0 var(--pbo),1px -1px 0 var(--pbo),-1px 1px 0 var(--pbo),1px 1px 0 var(--pbo),0 2px 3px rgba(0,0,0,.3)}
+.dot::after{content:""; position:absolute; z-index:2; pointer-events:none; width:26%; height:26%; border-radius:50%; background:rgba(22,36,58,.38)}
+.cap::after{content:""; position:absolute; z-index:2; pointer-events:none; inset:5%; border-radius:50%; border:max(3px,.8cqw) solid rgba(22,36,58,.42)}
+.dk.dot::after{background:rgba(255,255,255,.45)}
+.dk.cap::after{border-color:rgba(255,255,255,.5)}
+.co{position:absolute; z-index:0; font-size:max(9px,1.9cqw); font-weight:700; font-family:system-ui,sans-serif; pointer-events:none}
+.lt .co{color:var(--colt)} .dk .co{color:var(--codk)}
+.co.r{top:2px; left:3px} .co.f{bottom:1px; right:3px}
+.note{color:var(--muted); font-size:.9rem; margin:14px 0 0; min-height:2.8em; line-height:1.4}
+.hidden{display:none!important}
+.game{display:flex; gap:16px; align-items:flex-start}
+.game #board{width:auto; flex:1 1 0; min-width:0}
+.hist{flex:none; width:190px; align-self:stretch; contain:size; display:flex; flex-direction:column; background:var(--card); border:2px solid var(--btn); border-radius:10px; overflow:hidden}
+.hist h2{margin:0; padding:10px 12px; font-family:Sora,system-ui,sans-serif; font-size:1rem; border-bottom:2px solid var(--btn)}
+#moves{list-style:none; margin:0; padding:6px 8px; overflow:auto; flex:1; min-height:0; font-size:.95rem; font-variant-numeric:tabular-nums}
+#moves li{display:grid; grid-template-columns:2.2em 1fr 1fr; padding:3px 4px; border-radius:4px}
+#moves li:nth-child(odd){background:rgba(107,139,176,.16)}
+#moves .n{color:var(--muted)}
+#moves:empty::before{content:"Hali yurish yo'q"; display:block; padding:4px; color:var(--muted); font-size:.85rem}
+@media (max-width:640px){.game{flex-direction:column}.hist{width:100%; height:160px; align-self:auto; contain:none}}
+.top.lv{align-items:center}
+.top.lv .btn{padding:6px 12px; font-size:.85rem}
+.lvl{font-size:.85rem; color:var(--muted); margin-right:2px}
+.btn:disabled{opacity:.45; cursor:default}
+.sw{display:inline-flex; align-items:center; gap:7px; padding:6px 12px; font-size:.85rem}
+.sw i{width:14px; height:14px; border-radius:50%; border:1px solid rgba(0,0,0,.4); display:inline-block}
+.top.lv .btn.on{background:#fff; color:#16243a; border-color:var(--sel); box-shadow:0 0 0 3px rgba(255,210,63,.75),0 0 14px rgba(255,210,63,.85)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Shaxmat</h1>
+  <div class="top">
+    <button class="btn on" id="m2">2 o'yinchi</button>
+    <button class="btn" id="m1">Kompyuterga qarshi</button>
+    <button class="btn fill" id="newg">Yangi o'yin</button>
+    <button class="btn" id="undo" disabled>Orqaga qaytarish</button>
+  </div>
+  <div class="top lv hidden" id="lv">
+    <span class="lvl">Daraja:</span>
+    <button class="btn" data-l="easy">Oson</button>
+    <button class="btn on" data-l="medium">O'rtacha</button>
+    <button class="btn" data-l="hard">Qiyin</button>
+  </div>
+  <div class="top th">
+    <span class="lvl">Doska rangi:</span>
+    <button class="btn sw on" data-t="blue"><i style="background:#6b8bb0"></i>Ko'k</button>
+    <button class="btn sw" data-t="black"><i style="background:#3d424b"></i>Qora</button>
+    <button class="btn sw" data-t="brown"><i style="background:#a8734a"></i>Jigar</button>
+    <button class="btn sw" data-t="green"><i style="background:#739552"></i>Yashil</button>
+  </div>
+  <p id="status" aria-live="polite"></p>
+  <div class="game">
+    <div id="board" class="bt-blue tw" role="grid" aria-label="Shaxmat taxtasi"></div>
+    <aside class="hist" aria-label="Yurishlar tarixi">
+      <h2>Yurishlar</h2>
+      <ol id="moves"></ol>
+    </aside>
+  </div>
+  <p class="note" id="tip"></p>
+</main>
+
+<script>
+var GL = {K:"\u265A\uFE0E",Q:"\u265B\uFE0E",R:"\u265C\uFE0E",B:"\u265D\uFE0E",N:"\u265E\uFE0E",P:"\u265F\uFE0E"};
+var VAL = {P:100,N:320,B:330,R:500,Q:900,K:0};
+var N8=[[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+var K8=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+var DG=[[-1,-1],[-1,1],[1,-1],[1,1]], OR=[[-1,0],[1,0],[0,-1],[0,1]];
+function inb(r,c){return r>=0&&r<8&&c>=0&&c<8;}
+
+function init(){
+  var b=Array(64).fill(null), back="RNBQKBNR";
+  for(var c=0;c<8;c++){b[c]="b"+back[c];b[8+c]="bP";b[48+c]="wP";b[56+c]="w"+back[c];}
+  return {b:b,turn:"w",cas:{wK:1,wQ:1,bK:1,bQ:1},ep:-1};
+}
+
+function attacked(b,sq,by){
+  var r=sq>>3,c=sq&7,pr=by==="w"?r+1:r-1,i,dr,dc,rr,cc,p;
+  for(i=-1;i<=1;i+=2){cc=c+i; if(inb(pr,cc)&&b[pr*8+cc]===by+"P")return true;}
+  for(i=0;i<8;i++){rr=r+N8[i][0];cc=c+N8[i][1]; if(inb(rr,cc)&&b[rr*8+cc]===by+"N")return true;}
+  for(i=0;i<8;i++){
+    dr=K8[i][0];dc=K8[i][1];
+    rr=r+dr;cc=c+dc; if(inb(rr,cc)&&b[rr*8+cc]===by+"K")return true;
+    while(inb(rr,cc)){
+      p=b[rr*8+cc];
+      if(p){ if(p[0]===by){var t=p[1],dg=dr&&dc; if(t==="Q"||(dg&&t==="B")||(!dg&&t==="R"))return true;} break; }
+      rr+=dr;cc+=dc;
+    }
+  }
+  return false;
+}
+
+function gen(s,i){
+  var b=s.b,p=b[i],col=p[0],t=p[1],r=i>>3,c=i&7,out=[],opp=col==="w"?"b":"w",k,rr,cc,q;
+  function add(to,f){out.push({from:i,to:to,f:f});}
+  if(t==="P"){
+    var d=col==="w"?-1:1,st=col==="w"?6:1,r1=r+d;
+    if(inb(r1,c)&&!b[r1*8+c]){add(r1*8+c); if(r===st&&!b[(r+2*d)*8+c])add((r+2*d)*8+c,"dbl");}
+    for(k=-1;k<=1;k+=2){cc=c+k; if(!inb(r1,cc))continue; var to=r1*8+cc;
+      if(b[to]&&b[to][0]!==col)add(to); else if(to===s.ep)add(to,"ep");}
+  } else if(t==="N"||t==="K"){
+    var dirs=t==="N"?N8:K8;
+    for(k=0;k<8;k++){rr=r+dirs[k][0];cc=c+dirs[k][1]; if(inb(rr,cc)){q=b[rr*8+cc]; if(!q||q[0]!==col)add(rr*8+cc);}}
+    var home=col==="w"?60:4;
+    if(t==="K"&&i===home&&!attacked(b,i,opp)){
+      if(s.cas[col+"K"]&&!b[i+1]&&!b[i+2]&&b[i+3]===col+"R"&&!attacked(b,i+1,opp)&&!attacked(b,i+2,opp))add(i+2,"cK");
+      if(s.cas[col+"Q"]&&!b[i-1]&&!b[i-2]&&!b[i-3]&&b[i-4]===col+"R"&&!attacked(b,i-1,opp)&&!attacked(b,i-2,opp))add(i-2,"cQ");
+    }
+  } else {
+    var ds=t==="B"?DG:t==="R"?OR:K8;
+    for(k=0;k<ds.length;k++){
+      rr=r+ds[k][0];cc=c+ds[k][1];
+      while(inb(rr,cc)){q=b[rr*8+cc]; if(q){if(q[0]!==col)add(rr*8+cc);break;} add(rr*8+cc); rr+=ds[k][0];cc+=ds[k][1];}
+    }
+  }
+  return out;
+}
+
+function apply(s,m){
+  var b=s.b.slice(),p=b[m.from],col=p[0],cas={wK:s.cas.wK,wQ:s.cas.wQ,bK:s.cas.bK,bQ:s.cas.bQ};
+  b[m.to]=p;b[m.from]=null;
+  if(m.f==="ep")b[m.to+(col==="w"?8:-8)]=null;
+  if(m.f==="cK"){b[m.to-1]=b[m.to+1];b[m.to+1]=null;}
+  if(m.f==="cQ"){b[m.to+1]=b[m.to-2];b[m.to-2]=null;}
+  if(p[1]==="P"&&((m.to>>3)===0||(m.to>>3)===7))b[m.to]=col+"Q";
+  if(p[1]==="K"){cas[col+"K"]=0;cas[col+"Q"]=0;}
+  [m.from,m.to].forEach(function(sq){if(sq===63)cas.wK=0;if(sq===56)cas.wQ=0;if(sq===7)cas.bK=0;if(sq===0)cas.bQ=0;});
+  return {b:b,turn:col==="w"?"b":"w",cas:cas,ep:m.f==="dbl"?(m.from+m.to)/2:-1};
+}
+
+function inCheck(s){return attacked(s.b,s.b.indexOf(s.turn+"K"),s.turn==="w"?"b":"w");}
+
+function legal(s){
+  var out=[],opp=s.turn==="w"?"b":"w";
+  for(var i=0;i<64;i++){var p=s.b[i]; if(!p||p[0]!==s.turn)continue;
+    gen(s,i).forEach(function(m){var n=apply(s,m); if(!attacked(n.b,n.b.indexOf(s.turn+"K"),opp))out.push(m);});}
+  return out;
+}
+
+function material(b,col){var v=0; for(var i=0;i<64;i++){var p=b[i]; if(p)v+=(p[0]===col?1:-1)*VAL[p[1]];} return v;}
+
+function aiMove(s,moves){
+  var me=s.turn,best=-1e9,pick=moves[0];
+  moves.forEach(function(m){
+    var n=apply(s,m),rs=legal(n),sc;
+    if(!rs.length) sc=inCheck(n)?1e6:0;
+    else{sc=1e9; rs.forEach(function(r){var v=material(apply(n,r).b,me); if(v<sc)sc=v;});}
+    sc+=Math.random()*20;
+    if(sc>best){best=sc;pick=m;}
+  });
+  return pick;
+}
+
+function aiEasy(s,moves){
+  if(Math.random()<0.35){var caps=moves.filter(function(m){return s.b[m.to];}); if(caps.length)return caps[Math.floor(Math.random()*caps.length)];}
+  return moves[Math.floor(Math.random()*moves.length)];
+}
+function evalPos(b,me){
+  var v=0;
+  for(var i=0;i<64;i++){var p=b[i]; if(!p)continue;
+    var r=i>>3,c=i&7,cen=7-Math.abs(c-3.5)-Math.abs(r-3.5),x=VAL[p[1]];
+    if(p[1]!=="K")x+=cen*(p[1]==="P"?4:6);
+    if(p[1]==="P")x+=(p[0]==="w"?6-r:r-1)*6;
+    v+=(p[0]===me?1:-1)*x;}
+  return v;
+}
+function nega(s,d,a,b){
+  var ms=legal(s);
+  if(!ms.length)return inCheck(s)?-100000-d:0;
+  if(d===0)return evalPos(s.b,s.turn);
+  ms.sort(function(x,y){return (s.b[y.to]?1:0)-(s.b[x.to]?1:0);});
+  var best=-1e9;
+  for(var i=0;i<ms.length;i++){
+    var v=-nega(apply(s,ms[i]),d-1,-b,-a);
+    if(v>best)best=v; if(v>a)a=v; if(a>=b)break;
+  }
+  return best;
+}
+function aiHard(s,moves){
+  var best=-1e9,pick=moves[0];
+  moves.forEach(function(m){
+    var v=-nega(apply(s,m),2,-1e9,1e9)+Math.random()*4;
+    if(v>best){best=v;pick=m;}
+  });
+  return pick;
+}
+function pickAI(s,moves){return level==="easy"?aiEasy(s,moves):level==="hard"?aiHard(s,moves):aiMove(s,moves);}
+
+var stack=[],hist=[],picking=false,level="medium",state,sel,last,vsAI=false,over,boardEl=document.getElementById("board"),statusEl=document.getElementById("status");
+
+function start(){state=init();sel=-1;last=null;over=false;stack=[];hist=[];renderHist();render();}
+
+function render(){
+  var moves=legal(state),chk=inCheck(state),ks=chk?state.b.indexOf(state.turn+"K"):-1;
+  var targets={}; if(sel>=0)moves.forEach(function(m){if(m.from===sel)targets[m.to]=1;});
+  boardEl.classList.toggle("tw",state.turn==="w");
+  boardEl.classList.toggle("tb",state.turn==="b");
+  boardEl.innerHTML="";
+  for(var i=0;i<64;i++){
+    (function(i){
+      var r=i>>3,c=i&7,d=document.createElement("button"),p=state.b[i];
+      d.className="sq "+((r+c)%2?"dk":"lt")+(last&&(last.from===i||last.to===i)?" last":"")+(i===sel?" sel":"")+(i===ks?" check":"");
+      if(targets[i])d.className+=p||(state.ep===i&&state.b[sel]&&state.b[sel][1]==="P")?" cap":" dot";
+      d.setAttribute("aria-label","abcdefgh"[c]+(8-r)+(p?" "+(p[0]==="w"?"oq":"qora")+" "+p[1]:""));
+      if(c===0){var a=document.createElement("span");a.className="co r";a.textContent=8-r;d.appendChild(a);}
+      if(r===7){var f=document.createElement("span");f.className="co f";f.textContent="abcdefgh"[c];d.appendChild(f);}
+      if(p){var s=document.createElement("span");s.className="p "+p[0];s.textContent=GL[p[1]];d.appendChild(s);}
+      d.onclick=function(){click(i,moves);};
+      boardEl.appendChild(d);
+    })(i);
+  }
+  if(picking){over=false;statusEl.className="";statusEl.textContent="Avval kompyuter darajasini tanlang.";return;}
+  var who=state.turn==="w"?"Oq":"Qora";
+  statusEl.className="";
+  if(!moves.length){
+    over=true;
+    if(chk){statusEl.textContent="Mat! "+(state.turn==="w"?"Qora":"Oq")+" g'alaba qozondi.";statusEl.className="alert";}
+    else statusEl.textContent="Pat. Durang.";
+  } else {
+    statusEl.textContent=who+" yurishi"+(chk?" (shoh ostida!)":"");
+    if(chk)statusEl.className="alert";
+    if(vsAI&&state.turn==="b"){setTimeout(function(){if(state.turn==="b"&&!over)play(pickAI(state,moves));},350);}
+  }
+}
+
+function sqName(i){return "abcdefgh"[i&7]+(8-(i>>3));}
+function san(s,m,ms){
+  var p=s.b[m.from],t=p[1];
+  if(m.f==="cK")return "O-O";
+  if(m.f==="cQ")return "O-O-O";
+  var cap=s.b[m.to]||m.f==="ep",str="";
+  if(t==="P"){
+    if(cap)str+="abcdefgh"[m.from&7]+"x";
+    str+=sqName(m.to);
+    if((m.to>>3)===0||(m.to>>3)===7)str+="=Q";
+  } else {
+    str+=t;
+    var others=ms.filter(function(x){return x.to===m.to&&x.from!==m.from&&s.b[x.from][1]===t;});
+    if(others.length){var sameFile=others.some(function(x){return (x.from&7)===(m.from&7);}); str+=sameFile?(8-(m.from>>3)):"abcdefgh"[m.from&7];}
+    if(cap)str+="x";
+    str+=sqName(m.to);
+  }
+  return str;
+}
+function renderHist(){
+  document.getElementById("undo").disabled=!stack.length;
+  var el=document.getElementById("moves");
+  el.innerHTML="";
+  for(var i=0;i<hist.length;i+=2){
+    var li=document.createElement("li");
+    li.innerHTML="<span class=\"n\">"+(i/2+1)+".</span><span>"+hist[i]+"</span><span>"+(hist[i+1]||"")+"</span>";
+    el.appendChild(li);
+  }
+  el.scrollTop=el.scrollHeight;
+}
+function play(m){
+  var txt=san(state,m,legal(state)),n=apply(state,m);
+  if(inCheck(n))txt+=legal(n).length?"+":"#";
+  stack.push({s:state,l:last});hist.push(txt);renderHist();
+  document.getElementById("lv").className="top lv hidden";
+  last=m;sel=-1;state=n;render();
+}
+
+function click(i,moves){
+  if(over||picking||(vsAI&&state.turn==="b"))return;
+  if(sel>=0){
+    var m=moves.filter(function(x){return x.from===sel&&x.to===i;})[0];
+    if(m){play(m);return;}
+  }
+  var p=state.b[i];
+  sel=(p&&p[0]===state.turn&&i!==sel)?i:-1;
+  render();
+}
+
+function mode(ai){
+  vsAI=ai; if(ai){showLevels();}else{picking=false;document.getElementById("lv").className="top lv hidden";}
+  document.getElementById("m1").className="btn"+(ai?" on":"");
+  document.getElementById("m2").className="btn"+(ai?"":" on");
+  start();
+}
+document.getElementById("m1").onclick=function(){mode(true);};
+document.getElementById("m2").onclick=function(){mode(false);};
+function showLevels(){
+  picking=true;
+  document.getElementById("lv").className="top lv";
+  document.querySelectorAll("#lv .btn").forEach(function(x){x.className="btn";});
+}
+function undo(){
+  if(!stack.length||picking)return;
+  var n=(vsAI&&state.turn==="w"&&stack.length>=2)?2:1;
+  while(n--&&stack.length){var e=stack.pop();state=e.s;last=e.l;hist.pop();}
+  sel=-1;over=false;renderHist();render();
+}
+document.getElementById("undo").onclick=undo;
+document.getElementById("newg").onclick=function(){if(vsAI)showLevels();start();};
+
+document.querySelectorAll("#lv .btn").forEach(function(b){
+  b.onclick=function(){
+    level=b.getAttribute("data-l");
+    picking=false;
+    document.querySelectorAll("#lv .btn").forEach(function(x){x.className="btn"+(x===b?" on":"");});
+    start();
+  };
+});
+
+var tips=[
+  "Markaziy kataklarni (d4, e4, d5, e5) egallashga harakat qiling.",
+  "Avval ot va fillarni chiqaring, keyin shohni rokirovka bilan himoyalang.",
+  "Vazirni juda erta olib chiqmang: uni osongina hujumga olishadi.",
+  "Har yurishdan oldin rakib nimaga tahdid qilayotganini tekshiring.",
+  "Dona almashishdan oldin qiymatini solishtiring: piyoda 1, ot va fil 3, rux 5, vazir 9.",
+  "Fillar uzun diagonallarda eng kuchli ishlaydi.",
+  "Piyodalaringizni bir-biriga tayanadigan qilib yuring.",
+  "Kompyuterga qarshi o'ynasangiz, siz oq donalar bilan o'ynaysiz.",
+  "Kompyuterni yutsangiz, darajani oshirib ko'ring."
+],ti=Math.floor(Math.random()*tips.length),tipEl=document.getElementById("tip");
+function nextTip(){tipEl.textContent="Maslahat: "+tips[ti];ti=(ti+1)%tips.length;}
+nextTip();
+setInterval(nextTip,8000);
+
+function setTheme(t){
+  boardEl.classList.remove("bt-blue","bt-black","bt-brown","bt-green");
+  boardEl.classList.add("bt-"+t);
+  document.querySelectorAll(".sw").forEach(function(b){b.className="btn sw"+(b.getAttribute("data-t")===t?" on":"");});
+  try{localStorage.setItem("shaxmat-theme",t);}catch(e){}
+}
+var savedTheme="blue";
+try{savedTheme=localStorage.getItem("shaxmat-theme")||"blue";}catch(e){}
+if(["blue","black","brown","green"].indexOf(savedTheme)<0)savedTheme="blue";
+document.querySelectorAll(".sw").forEach(function(b){b.onclick=function(){setTheme(b.getAttribute("data-t"));};});
+setTheme(savedTheme);
+
+start();
+</script>
+</body>
+</html>
